@@ -21,71 +21,8 @@ document.addEventListener('DOMContentLoaded', () => {
         shadowSize: [41, 41]
     });
 
-    // 3. Data Contoh Destinasi (ringkas & siap masuk database)
-    const destinasiList = [
-        {
-            id: 1,
-            nama: 'Masjid Raya Baiturrahman',
-            kategori: 'Religi',
-            wilayah: 'Banda Aceh',
-            lat: 5.5535,
-            lng: 95.3175,
-            alamat: 'Jl. Moh. Jam No.1, Kp. Baru, Kec. Baiturrahman, Kota Banda Aceh, Aceh',
-            jam: '08.00 - 17.00 WIB',
-            deskripsi: 'Masjid bersejarah dan ikon kebanggaan masyarakat Aceh yang memadukan arsitektur megah dengan kubah hitam khasnya.',
-            gambar: 'https://images.unsplash.com/photo-1584551246679-0daf3d275d0f?auto=format&fit=crop&w=600&q=80',
-            ulasan: [
-                { nama: 'Siti Rahma', rating: 5, komentar: 'Suasana sangat tenang dan arsitekturnya luar biasa megah, wajib dikunjungi saat di Banda Aceh.' },
-                { nama: 'Ahmad Fauzi', rating: 5, komentar: 'Area pelataran bersih dan nyaman untuk beribadah maupun berfoto di sore hari.' },
-                { nama: 'Nadia Putri', rating: 4, komentar: 'Sangat bersejarah dan mudah diakses dari pusat kota.' }
-            ]
-        },
-        {
-            id: 2,
-            nama: 'Museum Tsunami Aceh',
-            kategori: 'Sejarah',
-            wilayah: 'Banda Aceh',
-            lat: 5.5476,
-            lng: 95.3121,
-            alamat: 'Jl. Sultan Iskandar Muda No.3, Sukaramai, Kec. Baiturrahman, Kota Banda Aceh',
-            jam: '09.00 - 16.00 WIB',
-            deskripsi: 'Museum edukasi dan monumen simbolis untuk mengenang peristiwa tsunami Aceh 2004 sekaligus pusat pembelajaran mitigasi bencana.',
-            gambar: 'https://images.unsplash.com/photo-1518998053901-5348d3961a04?auto=format&fit=crop&w=600&q=80',
-            ulasan: [
-                { nama: 'Rizky Pratama', rating: 5, komentar: 'Sangat edukatif dan menyentuh hati. Desain bangunannya luar biasa.' }
-            ]
-        },
-        {
-            id: 3,
-            nama: 'Pantai Ulee Lheue',
-            kategori: 'Pantai',
-            wilayah: 'Banda Aceh',
-            lat: 5.5624,
-            lng: 95.2846,
-            alamat: 'Kec. Meuraxa, Kota Banda Aceh, Aceh',
-            jam: '06.00 - 20.00 WIB',
-            deskripsi: 'Destinasi pantai populer untuk menikmati pemandangan matahari terbenam serta dermaga penyeberangan menuju Pulau Weh.',
-            gambar: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=600&q=80',
-            ulasan: [
-                { nama: 'Sarah Wijaya', rating: 5, komentar: 'Sunset di sini indah sekali, banyak jajanan lokal di pinggir pantai.' }
-            ]
-        },
-        {
-            id: 4,
-            nama: 'Pantai Lampuuk',
-            kategori: 'Pantai',
-            wilayah: 'Aceh Besar',
-            lat: 5.4903,
-            lng: 95.2361,
-            alamat: 'Kec. Lhoknga, Kabupaten Aceh Besar, Aceh',
-            jam: '07.00 - 18.00 WIB',
-            deskripsi: 'Pantai berpasir putih dengan ombak tenang dan pemandangan tebing hijau yang menjadi primadona wisata Aceh Besar.',
-            gambar: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=600&q=80',
-            ulasan: [
-                { nama: 'Rina Lestari', rating: 5, komentar: 'Airnya jernih dan pasirnya bersih sekali.' }
-            ]
-        }
-    ];
+    // 3. Data Destinasi Dinamis dari Database MySQL (via MapController -> peta.blade.php)
+    const destinasiList = window.initialDestinations || [];
 
     // Elemen Search Bar, Dropdown & Detail Pop-up
     const searchBarPanel = document.getElementById('search-bar-panel');

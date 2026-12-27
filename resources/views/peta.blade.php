@@ -221,6 +221,9 @@
     </div>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        window.initialDestinations = @json($destinations);
+    </script>
     <script src="{{ asset('js/peta.js') }}"></script>
 </body>
 </html>

@@ -1,62 +1,46 @@
 document.addEventListener('DOMContentLoaded', () => {
-    // 1. Data Contoh Sementara (Nanti diganti data dari Database)
-    let destinasiList = [
-        {
-            id: 1,
-            nama: 'Masjid Raya Baiturrahman',
-            kategori: 'Religi',
-            wilayah: 'Banda Aceh',
-            lat: 5.5535,
-            lng: 95.3175,
-            alamat: 'Jl. Moh. Jam No.1, Kp. Baru, Kec. Baiturrahman, Kota Banda Aceh',
-            jam: '08.00 - 17.00 WIB',
-            deskripsi: 'Masjid bersejarah dan ikon kebanggaan masyarakat Aceh.',
-            gambar: 'https://images.unsplash.com/photo-1584551246679-0daf3d275d0f?auto=format&fit=crop&w=600&q=80'
-        },
-        {
-            id: 2,
-            nama: 'Museum Tsunami Aceh',
-            kategori: 'Sejarah',
-            wilayah: 'Banda Aceh',
-            lat: 5.5476,
-            lng: 95.3121,
-            alamat: 'Jl. Sultan Iskandar Muda No.3, Kota Banda Aceh',
-            jam: '09.00 - 16.00 WIB',
-            deskripsi: 'Museum edukasi dan monumen simbolis peristiwa tsunami Aceh 2004.',
-            gambar: 'https://images.unsplash.com/photo-1518998053901-5348d3961a04?auto=format&fit=crop&w=600&q=80'
-        },
-        {
-            id: 3,
-            nama: 'Pantai Ulee Lheue',
-            kategori: 'Pantai',
-            wilayah: 'Banda Aceh',
-            lat: 5.5624,
-            lng: 95.2846,
-            alamat: 'Kec. Meuraxa, Kota Banda Aceh',
-            jam: '06.00 - 20.00 WIB',
-            deskripsi: 'Destinasi pantai populer untuk menikmati matahari terbenam.',
-            gambar: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=600&q=80'
-        },
-        {
-            id: 4,
-            nama: 'Pantai Lampuuk',
-            kategori: 'Pantai',
-            wilayah: 'Aceh Besar',
-            lat: 5.4903,
-            lng: 95.2361,
-            alamat: 'Kec. Lhoknga, Kabupaten Aceh Besar',
-            jam: '07.00 - 18.00 WIB',
-            deskripsi: 'Pantai berpasir putih dengan ombak tenang dan tebing hijau.',
-            gambar: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=600&q=80'
-        }
-    ];
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 
-    let ulasanList = [
-        { id: 1, destId: 1, nama: 'Siti Rahma', rating: 5, komentar: 'Suasana sangat tenang, bersih, dan megah.' },
-        { id: 2, destId: 1, nama: 'Ahmad Fauzi', rating: 4, komentar: 'Indah sekali di sore hari, hanya saja area parkir cukup ramai.' },
-        { id: 3, destId: 2, nama: 'Rizky Pratama', rating: 5, komentar: 'Sangat edukatif dan menyentuh hati.' },
-        { id: 4, destId: 3, nama: 'Sarah Wijaya', rating: 4, komentar: 'Sunset di sini indah sekali dan angin lautnya sejuk.' }
-    ];
+    // Helper normalisasi data dari MySQL (AdminController) agar cocok dengan format UI
+    function normalizeDestination(d) {
+        const buka = (d.jam_buka || '08:00').slice(0, 5);
+        const tutup = (d.jam_tutup || '17:00').slice(0, 5);
+        return {
+            id: d.id,
+            nama: d.nama,
+            kategori: d.kategori,
+            wilayah: d.wilayah,
+            lat: parseFloat(d.lat),
+            lng: parseFloat(d.lng),
+            alamat: d.alamat,
+            jam_buka: buka,
+            jam_tutup: tutup,
+            jam: d.jam || `${buka.replace(':', '.')} - ${tutup.replace(':', '.')} WIB`,
+            deskripsi: d.deskripsi,
+            gambar: d.gambar || 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=600&q=80',
+            reviews_count: d.reviews_count ?? (Array.isArray(d.reviews) ? d.reviews.length : 0),
+            reviews: Array.isArray(d.reviews) ? d.reviews : []
+        };
+    }
+
+    // 1. Ambil Data Destinasi dari Database MySQL
+    let destinasiList = (window.initialDestinations || []).map(normalizeDestination);
+
+    // Kumpulkan semua ulasan jika relasi reviews ikut dikirim
+    let ulasanList = [];
+    destinasiList.forEach((d) => {
+        if (Array.isArray(d.reviews)) {
+            d.reviews.forEach((r) => {
+                ulasanList.push({
+                    id: r.id,
+                    destId: d.id,
+                    nama: r.user?.name || r.nama || 'Anonim',
+                    rating: parseInt(r.rating, 10) || 0,
+                    komentar: r.komentar
+                });
+            });
+        }
+    });
 
     let activeRegionFilter = 'Semua';
     let searchQuery = '';
@@ -124,7 +108,6 @@ document.addEventListener('DOMContentLoaded', () => {
             minCol.querySelectorAll('.time-col-option').forEach((b) => b.classList.toggle('active', b.dataset.val === selMin));
         }
 
-        // Generate Jam 00 - 23
         for (let h = 0; h < 24; h++) {
             const hh = String(h).padStart(2, '0');
             const btn = document.createElement('button');
@@ -140,7 +123,6 @@ document.addEventListener('DOMContentLoaded', () => {
             hourCol.appendChild(btn);
         }
 
-        // Generate Menit 00, 15, 30, 45
         ['00', '15', '30', '45'].forEach((mm) => {
             const btn = document.createElement('button');
             btn.type = 'button';
@@ -181,7 +163,6 @@ document.addEventListener('DOMContentLoaded', () => {
         document.querySelectorAll('.custom-select-wrap.open, .custom-time-wrap.open').forEach((w) => w.classList.remove('open'));
     });
 
-    // Helper Parsing Jam ("08.00 - 17.00 WIB" -> ["08:00", "17:00"])
     function parseJamRange(jamStr) {
         const matches = jamStr ? jamStr.match(/\d{2}[:.]\d{2}/g) : null;
         if (matches && matches.length >= 2) {
@@ -190,11 +171,6 @@ document.addEventListener('DOMContentLoaded', () => {
         return ['08:00', '17:00'];
     }
 
-    function formatJamRange(buka, tutup) {
-        return `${buka.replace(':', '.')} - ${tutup.replace(':', '.')} WIB`;
-    }
-
-    // Helper Bintang (Penuh = ★, Kosong = ☆)
     function renderStarsHTML(rating) {
         let html = '<span class="review-stars">';
         for (let i = 1; i <= 5; i++) {
@@ -284,7 +260,10 @@ document.addEventListener('DOMContentLoaded', () => {
     // Update Statistik Ringkasan
     function updateStats() {
         document.getElementById('stat-total-dest').textContent = destinasiList.length;
-        document.getElementById('stat-total-reviews').textContent = ulasanList.length;
+
+        const totalReviews = ulasanList.length ||
+            destinasiList.reduce((sum, d) => sum + (d.reviews_count || 0), 0);
+        document.getElementById('stat-total-reviews').textContent = totalReviews;
 
         const avgEl = document.getElementById('stat-avg-rating');
         if (ulasanList.length > 0) {
@@ -383,10 +362,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const imageInput = document.getElementById('dest-image-input');
     const imagePreview = document.getElementById('dest-image-preview');
     const imagePlaceholder = document.getElementById('image-upload-placeholder');
+    const cropHint = document.getElementById('crop-hint');
+    const btnChangeImage = document.getElementById('btn-change-image');
 
     let pickerMap = null;
     let pickerMarker = null;
-    let uploadedImageData = '';
+    let cropper = null;
+    let hasImageToCrop = false;
 
     const redIcon = new L.Icon({
         iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-red.png',
@@ -396,6 +378,36 @@ document.addEventListener('DOMContentLoaded', () => {
         popupAnchor: [1, -34],
         shadowSize: [41, 41]
     });
+
+    function destroyCropper() {
+        if (cropper) {
+            cropper.destroy();
+            cropper = null;
+        }
+        imageUploadBox.classList.remove('has-cropper');
+        cropHint.classList.add('d-none');
+    }
+
+    function initCropper() {
+        destroyCropper();
+        if (!imagePreview.getAttribute('src')) return;
+
+        imageUploadBox.classList.add('has-cropper');
+        cropHint.classList.remove('d-none');
+
+        cropper = new Cropper(imagePreview, {
+            viewMode: 3,            // Gambar selalu memenuhi penuh frame (tidak mengecil/ruang kosong abu-abu)
+            dragMode: 'move',       // Langsung geser gambar di dalam frame
+            autoCropArea: 1,        // Area crop memenuhi seluruh kotak
+            cropBoxMovable: false,  // Frame tetap di tempat, gambar yang digeser
+            cropBoxResizable: false,
+            guides: false,
+            center: false,
+            highlight: false,
+            background: false,
+            toggleDragModeOnDblclick: false,
+        });
+    }
 
     function initOrUpdatePickerMap(lat, lng) {
         if (!pickerMap) {
@@ -429,23 +441,44 @@ document.addEventListener('DOMContentLoaded', () => {
         destLngInput.value = lng;
     }
 
+    // Saat modal sudah tampil penuh, baru jalankan peta & cropper agar ukurannya pas 100%
     modalEl.addEventListener('shown.bs.modal', () => {
         const lat = parseFloat(destLatInput.value) || 5.5535;
         const lng = parseFloat(destLngInput.value) || 95.3175;
         initOrUpdatePickerMap(lat, lng);
         setTimeout(() => pickerMap.invalidateSize(), 150);
+
+        if (hasImageToCrop && imagePreview.getAttribute('src')) {
+            initCropper();
+        }
     });
 
-    imageUploadBox.addEventListener('click', () => imageInput.click());
+    modalEl.addEventListener('hidden.bs.modal', () => {
+        destroyCropper();
+        hasImageToCrop = false;
+    });
+
+    // Klik kotak upload hanya membuka Explorer jika belum ada gambar / mode tambah kosong
+    imageUploadBox.addEventListener('click', () => {
+        if (!hasImageToCrop) imageInput.click();
+    });
+
+    // Tombol "Ganti Foto Lain" khusus untuk memilih file baru dari komputer
+    btnChangeImage.addEventListener('click', () => imageInput.click());
+
     imageInput.addEventListener('change', (e) => {
         const file = e.target.files[0];
         if (!file) return;
+
+        destroyCropper();
         const reader = new FileReader();
         reader.onload = (ev) => {
-            uploadedImageData = ev.target.result;
-            imagePreview.src = uploadedImageData;
+            imagePreview.src = ev.target.result;
             imagePreview.classList.remove('d-none');
             imagePlaceholder.classList.add('d-none');
+            btnChangeImage.classList.remove('d-none');
+            hasImageToCrop = true;
+            initCropper();
         };
         reader.readAsDataURL(file);
     });
@@ -453,6 +486,9 @@ document.addEventListener('DOMContentLoaded', () => {
     function openAddModal() {
         document.getElementById('modal-dest-title').textContent = 'Tambah Destinasi';
         destForm.reset();
+        destroyCropper();
+        hasImageToCrop = false;
+        imageInput.value = '';
         destIdInput.value = '';
         destLatInput.value = '5.5535';
         destLngInput.value = '95.3175';
@@ -461,77 +497,136 @@ document.addEventListener('DOMContentLoaded', () => {
         setJamBuka('08:00');
         setJamTutup('17:00');
         pinStatusText.textContent = 'Klik peta atau geser pin merah untuk mengisi alamat otomatis';
-        uploadedImageData = '';
+        imagePreview.removeAttribute('src');
         imagePreview.classList.add('d-none');
         imagePlaceholder.classList.remove('d-none');
+        btnChangeImage.classList.add('d-none');
         btnDeleteInModal.classList.add('d-none');
         destModal.show();
     }
 
     function openEditModal(dest) {
         document.getElementById('modal-dest-title').textContent = 'Edit Destinasi';
+        destroyCropper();
+        imageInput.value = '';
         destIdInput.value = dest.id;
         document.getElementById('dest-nama').value = dest.nama;
         setCustomSelectValue('select-kategori', 'dest-kategori', dest.kategori);
         setCustomSelectValue('select-wilayah', 'dest-wilayah', dest.wilayah);
         document.getElementById('dest-alamat').value = dest.alamat;
         const [buka, tutup] = parseJamRange(dest.jam);
-        setJamBuka(buka);
-        setJamTutup(tutup);
+        setJamBuka(dest.jam_buka || buka);
+        setJamTutup(dest.jam_tutup || tutup);
         document.getElementById('dest-deskripsi').value = dest.deskripsi;
         destLatInput.value = dest.lat;
         destLngInput.value = dest.lng;
         pinStatusText.textContent = 'Geser pin atau klik peta untuk memperbarui alamat otomatis';
 
-        uploadedImageData = dest.gambar;
         imagePreview.src = dest.gambar;
         imagePreview.classList.remove('d-none');
         imagePlaceholder.classList.add('d-none');
+        btnChangeImage.classList.remove('d-none');
         btnDeleteInModal.classList.remove('d-none');
+        hasImageToCrop = true;
         destModal.show();
     }
 
     document.getElementById('btn-open-add-modal').addEventListener('click', openAddModal);
     document.getElementById('btn-quick-add').addEventListener('click', openAddModal);
 
-    btnDeleteInModal.addEventListener('click', () => {
+    // HAPUS Destinasi ke MySQL via AdminController
+    btnDeleteInModal.addEventListener('click', async () => {
         const idVal = parseInt(destIdInput.value, 10);
         if (!idVal) return;
-        if (confirm('Hapus destinasi ini?')) {
-            destinasiList = destinasiList.filter((d) => d.id !== idVal);
-            ulasanList = ulasanList.filter((u) => u.destId !== idVal);
-            destModal.hide();
-            renderAll();
+        if (!confirm('Hapus destinasi ini dari database?')) return;
+
+        try {
+            const res = await fetch(`/admin/destinations/${idVal}`, {
+                method: 'DELETE',
+                headers: {
+                    'X-CSRF-TOKEN': csrfToken,
+                    'Accept': 'application/json'
+                }
+            });
+
+            if (res.ok || res.redirected) {
+                window.location.reload();
+            } else {
+                alert('Gagal menghapus destinasi. Cek log server.');
+            }
+        } catch (err) {
+            alert('Terjadi kesalahan jaringan saat menghapus destinasi.');
         }
     });
 
-    destForm.addEventListener('submit', (e) => {
+    // TAMBAH / EDIT Destinasi ke MySQL via AdminController (dengan hasil Crop Gambar)
+    destForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         const idVal = destIdInput.value;
         const buka = document.getElementById('dest-jam-buka').value || '08:00';
         const tutup = document.getElementById('dest-jam-tutup').value || '17:00';
-        const payload = {
-            id: idVal ? parseInt(idVal, 10) : Date.now(),
-            nama: document.getElementById('dest-nama').value.trim(),
-            kategori: document.getElementById('dest-kategori').value,
-            wilayah: document.getElementById('dest-wilayah').value,
-            alamat: document.getElementById('dest-alamat').value.trim(),
-            jam: formatJamRange(buka, tutup),
-            deskripsi: document.getElementById('dest-deskripsi').value.trim(),
-            lat: parseFloat(destLatInput.value),
-            lng: parseFloat(destLngInput.value),
-            gambar: uploadedImageData || 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=600&q=80'
-        };
+
+        const formData = new FormData();
+        formData.append('nama', document.getElementById('dest-nama').value.trim());
+        formData.append('kategori', document.getElementById('dest-kategori').value);
+        formData.append('wilayah', document.getElementById('dest-wilayah').value);
+        formData.append('alamat', document.getElementById('dest-alamat').value.trim());
+        formData.append('jam_buka', buka);
+        formData.append('jam_tutup', tutup);
+        formData.append('deskripsi', document.getElementById('dest-deskripsi').value.trim());
+        formData.append('lat', parseFloat(destLatInput.value));
+        formData.append('lng', parseFloat(destLngInput.value));
 
         if (idVal) {
-            const idx = destinasiList.findIndex((d) => d.id === payload.id);
-            if (idx !== -1) destinasiList[idx] = payload;
-        } else {
-            destinasiList.unshift(payload);
+            formData.append('_method', 'PUT');
         }
 
-        destModal.hide();
-        renderAll();
+        const sendRequest = async () => {
+            const url = idVal ? `/admin/destinations/${idVal}` : '/admin/destinations';
+            try {
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRF-TOKEN': csrfToken,
+                        'Accept': 'application/json'
+                    },
+                    body: formData
+                });
+
+                if (res.ok) {
+                    window.location.reload();
+                } else {
+                    const errData = await res.json().catch(() => ({}));
+                    alert(errData.message || 'Gagal menyimpan destinasi. Periksa isian form.');
+                }
+            } catch (err) {
+                alert('Terjadi kesalahan jaringan saat menyimpan destinasi.');
+            }
+        };
+
+        if (cropper) {
+            try {
+                const canvas = cropper.getCroppedCanvas({
+                    width: 800,
+                    height: 500,
+                    imageSmoothingQuality: 'high'
+                });
+                if (canvas) {
+                    canvas.toBlob((blob) => {
+                        if (blob) {
+                            formData.append('gambar', blob, 'destinasi.jpg');
+                        }
+                        sendRequest();
+                    }, 'image/jpeg', 0.9);
+                    return;
+                }
+            } catch (err) {
+                // Jika gambar eksternal memblokir CORS canvas, tetap simpan data teks tanpa error
+                console.warn('Tidak dapat mengekspor crop gambar eksternal:', err);
+            }
+        }
+
+        sendRequest();
     });
 
     renderAll();

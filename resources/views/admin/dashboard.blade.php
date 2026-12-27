@@ -3,6 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Admin Dashboard - Aceh Explorer</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -10,7 +11,25 @@
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.css" />
     <link rel="stylesheet" href="{{ asset('css/admin.css') }}">
+    <style>
+        /* Pastikan area cropper selalu full frame tanpa mengecil di tengah */
+        #image-upload-box.has-cropper {
+            padding: 0 !important;
+            height: 280px;
+            overflow: hidden;
+            cursor: move;
+        }
+        #image-upload-box.has-cropper .cropper-container {
+            width: 100% !important;
+            height: 100% !important;
+        }
+        #dest-image-preview {
+            display: block;
+            max-width: 100%;
+        }
+    </style>
 </head>
 <body>
 
@@ -167,11 +186,14 @@
                     <input type="hidden" id="dest-wilayah" value="Banda Aceh">
 
                     <div class="row g-3">
-                        <!-- Upload Gambar + Preview -->
+                        <!-- Upload Gambar + Cropper Full Frame -->
                         <div class="col-12">
-                            <label class="form-label admin-label">Foto Destinasi</label>
+                            <label class="form-label admin-label d-flex justify-content-between align-items-center">
+                                <span>Foto Destinasi</span>
+                                <span class="small text-cream-muted d-none" id="crop-hint">Geser atau scroll untuk menyesuaikan posisi gambar</span>
+                            </label>
                             <div class="image-upload-box" id="image-upload-box">
-                                <img id="dest-image-preview" src="" alt="Preview Foto" class="d-none">
+                                <img id="dest-image-preview" src="" alt="Preview Foto" class="d-none" crossorigin="anonymous">
                                 <div id="image-upload-placeholder" class="text-center py-3">
                                     <svg width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" class="text-gold mb-2">
                                         <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
@@ -182,6 +204,7 @@
                                 </div>
                                 <input type="file" id="dest-image-input" accept="image/*" class="d-none">
                             </div>
+                            <button type="button" class="btn btn-sm btn-outline-cream mt-2 d-none" id="btn-change-image">Ganti Foto Lain</button>
                         </div>
 
                         <div class="col-12 col-md-6">
@@ -202,8 +225,10 @@
                                 <div class="custom-select-menu">
                                     <button type="button" class="custom-select-option active" data-value="Pantai">Pantai</button>
                                     <button type="button" class="custom-select-option" data-value="Alam">Alam</button>
-                                    <button type="button" class="custom-select-option" data-value="Religi">Religi</button>
                                     <button type="button" class="custom-select-option" data-value="Sejarah">Sejarah</button>
+                                    <button type="button" class="custom-select-option" data-value="Religi">Religi</button>
+                                    <button type="button" class="custom-select-option" data-value="Rekreasi">Rekreasi</button>
+                                    <button type="button" class="custom-select-option" data-value="Budaya">Budaya</button>
                                 </div>
                             </div>
                         </div>
@@ -317,6 +342,10 @@
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js"></script>
+    <script>
+        window.initialDestinations = @json($destinations);
+    </script>
     <script src="{{ asset('js/admin.js') }}"></script>
 </body>
 </html>
