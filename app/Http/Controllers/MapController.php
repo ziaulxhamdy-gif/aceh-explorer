@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Destination;
+use Illuminate\Http\Request;
 
 class MapController extends Controller
 {
@@ -33,11 +34,41 @@ class MapController extends Controller
                             'nama' => $r->user->name ?? 'Anonim',
                             'rating' => (int) $r->rating,
                             'komentar' => $r->komentar,
+                            'avatar' => $r->user && $r->user->avatar
+                                ? asset('storage/' . $r->user->avatar)
+                                : null,
                         ];
                     })->values(),
                 ];
             });
 
         return view('peta', compact('destinations'));
+    }
+
+    public function storeReview(Request $request, Destination $destination)
+    {
+        $validated = $request->validate([
+            'rating' => ['required', 'integer', 'min:1', 'max:5'],
+            'komentar' => ['required', 'string', 'max:1000'],
+        ]);
+
+        $review = $destination->reviews()->create([
+            'user_id' => $request->user()->id,
+            'rating' => $validated['rating'],
+            'komentar' => $validated['komentar'],
+        ]);
+
+        return response()->json([
+            'status' => 'success',
+            'review' => [
+                'id' => $review->id,
+                'nama' => $request->user()->name,
+                'rating' => (int) $review->rating,
+                'komentar' => $review->komentar,
+                'avatar' => $request->user()->avatar
+                    ? asset('storage/' . $request->user()->avatar)
+                    : null,
+            ],
+        ], 201);
     }
 }

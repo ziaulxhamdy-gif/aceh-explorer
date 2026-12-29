@@ -3,6 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Aceh - Explorer</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -22,7 +23,6 @@
                     <path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
                 </svg>
                 <input type="text" id="map-search-input" placeholder="Cari lokasi di peta..." autocomplete="off">
-                <!-- Tombol X Khusus Clear Search (muncul saat mengetik) -->
                 <button type="button" class="btn-clear-search panel-hidden" id="clear-search-btn" aria-label="Batal mencari">
                     <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                         <path d="M6 18L18 6M6 6l12 12" stroke-linecap="round" stroke-linejoin="round"></path>
@@ -36,7 +36,6 @@
 
         <!-- Wrapper Pop-up Detail Destinasi + Tombol Close di Samping -->
         <div class="detail-popup-wrapper panel-hidden" id="destination-detail-panel">
-            <!-- Tombol Close Lingkaran Hitam di Samping Pop-up -->
             <button type="button" class="btn-close-popup-side" id="close-detail-btn" aria-label="Tutup detail destinasi">
                 <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
                     <path d="M6 18L18 6M6 6l12 12" stroke-linecap="round" stroke-linejoin="round"></path>
@@ -47,7 +46,6 @@
                 <div class="detail-body" id="destination-detail-body">
                     <img id="detail-image" class="detail-cover" src="" alt="Foto Destinasi">
 
-                    <!-- Header Info: Nama Destinasi, Kategori & Wilayah, Rating Ringkas, Tombol Lihat Rute -->
                     <div class="destination-header-info">
                         <h4 class="fw-bold fs-5 text-white mb-0" id="detail-title">Nama Destinasi</h4>
 
@@ -117,7 +115,7 @@
                             <div class="d-flex flex-column gap-2 mb-3" id="reviews-list"></div>
 
                             @auth
-                                <form id="review-form" class="pt-2 d-flex flex-column gap-2" style="border-top: 1px solid rgba(255,255,255,0.1);">
+                                <form id="review-form" class="pt-2 d-flex flex-column gap-2" style="border-top: 1px solid rgba(19, 34, 25, 0.1);">
                                     <div class="d-flex align-items-center justify-content-between">
                                         <span style="font-size: 0.7rem; font-weight: 500;">Tulis Ulasan</span>
                                         <div class="d-flex align-items-center gap-1" id="star-rating-input">
@@ -132,11 +130,11 @@
                                     <button type="submit" class="btn-gold-full">Kirim Ulasan</button>
                                 </form>
                             @else
-                                <div class="review-card text-center mt-2" style="border-color: rgba(230, 197, 103, 0.25);">
-                                    <p class="mb-2" style="font-size: 0.72rem; color: rgba(245, 242, 235, 0.8);">
+                                <div class="review-card text-center mt-2" style="border-color: rgba(212, 175, 55, 0.35);">
+                                    <p class="mb-2" style="font-size: 0.74rem; line-height: 1.45;">
                                         Ingin berbagi pengalaman di destinasi ini? Masuk terlebih dahulu untuk memberi rating &amp; ulasan.
                                     </p>
-                                    <a href="{{ url('/login') }}" class="btn-gold-full d-inline-block text-decoration-none">
+                                    <a href="{{ route('login') }}" class="btn-gold-full d-inline-block text-decoration-none">
                                         Masuk
                                     </a>
                                 </div>
@@ -156,7 +154,6 @@
             </button>
 
             <div class="filter-rows-wrap panel-hidden" id="filter-rows-wrap">
-                <!-- Baris 1: Kategori -->
                 <div class="category-pills-list" id="category-pills-list">
                     <button type="button" class="category-pill" data-category="Pantai">Pantai</button>
                     <button type="button" class="category-pill" data-category="Alam">Alam</button>
@@ -166,7 +163,6 @@
                     <button type="button" class="category-pill" data-category="Budaya">Budaya</button>
                 </div>
 
-                <!-- Baris 2: Wilayah -->
                 <div class="category-pills-list" id="region-pills-list">
                     <button type="button" class="region-pill" data-region="Banda Aceh">Banda Aceh</button>
                     <button type="button" class="region-pill" data-region="Aceh Besar">Aceh Besar</button>
@@ -174,17 +170,107 @@
             </div>
         </div>
 
-        <!-- Kanan Atas: Tombol Tanya Assistant + Ikon Profil/Login -->
+        <!-- Kanan Atas: Tombol Tanya Assistant + Ikon Profil & Pop-up -->
         <div class="top-right-actions">
             <button type="button" class="btn-tanya-assistant" id="tanya-assistant-btn">
                 Tanya Assistant
             </button>
-            <a href="{{ url('/login') }}" class="btn-profile-icon" aria-label="Profil / Masuk">
-                <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" stroke-linecap="round" stroke-linejoin="round"></path>
-                    <circle cx="12" cy="7" r="4" stroke-linecap="round" stroke-linejoin="round"></circle>
-                </svg>
-            </a>
+
+            <div class="profile-menu-wrap" id="profile-menu-wrap">
+                <button type="button" class="btn-profile-icon p-0 overflow-hidden" id="profile-menu-btn" aria-expanded="false" aria-label="Menu Profil">
+                    @auth
+                        @if(Auth::user()->avatar)
+                            <img src="{{ asset('storage/' . Auth::user()->avatar) }}" alt="{{ Auth::user()->name }}" style="width:100%;height:100%;object-fit:cover;">
+                        @else
+                            <span class="fw-bold" style="font-size:0.9rem;">{{ strtoupper(substr(Auth::user()->name, 0, 1)) }}</span>
+                        @endif
+                    @else
+                        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" stroke-linecap="round" stroke-linejoin="round"></path>
+                            <circle cx="12" cy="7" r="4" stroke-linecap="round" stroke-linejoin="round"></circle>
+                        </svg>
+                    @endauth
+                </button>
+
+                <!-- Pop-up Profil Kecil di Bawah Ikon -->
+                <div class="profile-dropdown panel-hidden" id="profile-dropdown">
+                    @auth
+                        <div class="profile-dropdown-header">
+                            <form action="{{ route('profile.avatar') }}" method="POST" enctype="multipart/form-data" id="avatar-upload-form" class="m-0">
+                                @csrf
+                                <label for="avatar-file-input" class="profile-avatar overflow-hidden m-0" style="cursor:pointer;" title="Klik untuk ganti foto profil">
+                                    @if(Auth::user()->avatar)
+                                        <img src="{{ asset('storage/' . Auth::user()->avatar) }}" alt="{{ Auth::user()->name }}" style="width:100%;height:100%;object-fit:cover;">
+                                    @else
+                                        {{ strtoupper(substr(Auth::user()->name, 0, 1)) }}
+                                    @endif
+                                </label>
+                                <input type="file" name="avatar" id="avatar-file-input" accept="image/*" class="d-none" onchange="document.getElementById('avatar-upload-form').submit()">
+                            </form>
+
+                            <div class="profile-user-info">
+                                <div class="d-flex align-items-center gap-1">
+                                    <span class="profile-user-name">{{ Auth::user()->name }}</span>
+                                    @if(Auth::user()->role === 'admin')
+                                        <span class="profile-role-badge">Admin</span>
+                                    @endif
+                                </div>
+                                <span class="profile-user-email">{{ Auth::user()->email }}</span>
+                            </div>
+                        </div>
+
+                        <div class="profile-dropdown-divider"></div>
+
+                        <div class="profile-dropdown-actions">
+                            @if(Auth::user()->role === 'admin')
+                                <a href="{{ route('admin.dashboard') }}" class="profile-action-item">
+                                    <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+                                        <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+                                        <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+                                        <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+                                    </svg>
+                                    Dashboard Admin
+                                </a>
+                            @endif
+
+                            <a href="{{ route('register') }}" class="profile-action-item">
+                                <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" stroke-linecap="round" stroke-linejoin="round"></path>
+                                    <circle cx="8.5" cy="7" r="4"></circle>
+                                    <line x1="20" y1="8" x2="20" y2="14"></line>
+                                    <line x1="23" y1="11" x2="17" y2="11"></line>
+                                </svg>
+                                Tambah akun lain
+                            </a>
+
+                            <form action="{{ route('logout') }}" method="POST" class="m-0">
+                                @csrf
+                                <button type="submit" class="profile-action-item profile-logout-btn">
+                                    <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" stroke-linecap="round" stroke-linejoin="round"></path>
+                                        <polyline points="16 17 21 12 16 7" stroke-linecap="round" stroke-linejoin="round"></polyline>
+                                        <line x1="21" y1="12" x2="9" y2="12" stroke-linecap="round" stroke-linejoin="round"></line>
+                                    </svg>
+                                    Keluar
+                                </button>
+                            </form>
+                        </div>
+                    @else
+                        <div class="profile-guest-box">
+                            <p class="mb-2" style="font-size: 0.78rem; color: var(--text-muted); line-height: 1.45;">
+                                Masuk untuk memberi rating, ulasan, dan menyimpan pengalaman wisata Anda.
+                            </p>
+                            <a href="{{ route('login') }}" class="btn-gold-full d-block text-decoration-none mb-2">
+                                Masuk
+                            </a>
+                            <a href="{{ route('register') }}" class="profile-action-item justify-content-center" style="font-size: 0.76rem;">
+                                Daftar akun baru
+                            </a>
+                        </div>
+                    @endauth
+                </div>
+            </div>
         </div>
 
         <!-- Pop-up Chat AI Assistant (Kanan) -->

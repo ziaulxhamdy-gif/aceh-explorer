@@ -29,6 +29,24 @@
             display: block;
             max-width: 100%;
         }
+        /* Saat opsi Buka 24 Jam atau Tidak Diketahui dicentang, pemilih jam redup dan tidak bisa diklik */
+        .time-range-wrap.disabled {
+            opacity: 0.45;
+            pointer-events: none;
+        }
+        /* Ubah warna centang checkbox agar sesuai tema website (#112219 seperti tombol Simpan Destinasi) */
+        .form-check-input.theme-checkbox {
+            cursor: pointer;
+            border-color: rgba(17, 34, 25, 0.35);
+        }
+        .form-check-input.theme-checkbox:checked {
+            background-color: #112219;
+            border-color: #112219;
+        }
+        .form-check-input.theme-checkbox:focus {
+            border-color: #112219;
+            box-shadow: 0 0 0 0.2rem rgba(17, 34, 25, 0.18);
+        }
     </style>
 </head>
 <body>
@@ -113,23 +131,12 @@
                 </div>
 
                 <div class="admin-card">
-                    <div class="d-flex align-items-center justify-content-between mb-3">
+                    <div class="d-flex align-items-center justify-content-between mb-3 px-2">
                         <h2 class="fs-6 fw-semibold mb-0 text-white">Destinasi Terbaru</h2>
                         <button type="button" class="btn-see-all" id="btn-see-all-dest">Lihat Semua →</button>
                     </div>
-                    <div class="table-responsive">
-                        <table class="table admin-table mb-0">
-                            <thead>
-                                <tr>
-                                    <th>Destinasi</th>
-                                    <th>Kategori</th>
-                                    <th>Wilayah</th>
-                                    <th>Jam Operasional</th>
-                                </tr>
-                            </thead>
-                            <tbody id="recent-dest-tbody"></tbody>
-                        </table>
-                    </div>
+                    <!-- Tampilan daftar sama seperti Kelola Destinasi (tanpa header tabel) -->
+                    <div id="recent-dest-container" class="d-flex flex-column gap-2"></div>
                 </div>
             </section>
 
@@ -251,15 +258,27 @@
                         </div>
 
                         <!-- Alamat (Otomatis terisi saat klik peta) -->
-                        <div class="col-12 col-md-7">
+                        <div class="col-12 col-md-6">
                             <label class="form-label admin-label">Alamat</label>
                             <input type="text" id="dest-alamat" class="form-control admin-input" placeholder="Klik lokasi di peta untuk mengisi alamat otomatis..." required>
                         </div>
 
-                        <!-- Pemilih Jam Operasional Custom (Buka - Tutup) -->
-                        <div class="col-12 col-md-5">
-                            <label class="form-label admin-label">Jam Operasional</label>
-                            <div class="time-range-wrap">
+                        <!-- Pemilih Jam Operasional Custom + Opsi Buka 24 Jam & Tidak Diketahui -->
+                        <div class="col-12 col-md-6">
+                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+                                <label class="form-label admin-label mb-0">Jam Operasional</label>
+                                <div class="d-flex align-items-center gap-3">
+                                    <div class="form-check m-0">
+                                        <input class="form-check-input theme-checkbox" type="checkbox" id="dest-buka-24jam">
+                                        <label class="form-check-label small text-cream-muted" for="dest-buka-24jam" style="cursor: pointer;">Buka 24 Jam</label>
+                                    </div>
+                                    <div class="form-check m-0">
+                                        <input class="form-check-input theme-checkbox" type="checkbox" id="dest-jam-unknown">
+                                        <label class="form-check-label small text-cream-muted" for="dest-jam-unknown" style="cursor: pointer;">Tidak Diketahui</label>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="time-range-wrap" id="time-range-wrap">
                                 <input type="hidden" id="dest-jam-buka" value="08:00">
                                 <input type="hidden" id="dest-jam-tutup" value="17:00">
 

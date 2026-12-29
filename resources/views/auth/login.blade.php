@@ -15,15 +15,13 @@
             theme: {
                 extend: {
                     colors: {
-                        "card": "#111e17",
-                        "input-bg": "#0b1610",
-                        "on-surface": "#d7e6da",
-                        "on-surface-variant": "#c1c8c2",
-                        "outline": "#8b928c",
-                        "outline-variant": "#424843",
-                        "secondary": "#e9c349",
-                        "secondary-fixed": "#ffe088",
-                        "on-secondary": "#3c2f00"
+                        "forest": "#132219",
+                        "forest-soft": "#1b3024",
+                        "olive": "#4A5D4E",
+                        "gold": "#D4AF37",
+                        "gold-dark": "#B59227",
+                        "cream": "#F9F8F6",
+                        "sand": "#EFECE6"
                     },
                     fontFamily: {
                         "sans": ["Plus Jakarta Sans", "sans-serif"]
@@ -33,22 +31,22 @@
         }
     </script>
 </head>
-<body class="bg-white text-on-surface font-sans antialiased min-h-screen flex items-center justify-center p-4 sm:p-6">
+<body class="bg-sand text-forest font-sans antialiased min-h-screen flex items-center justify-center p-4 sm:p-6">
 
-    <!-- Kartu Gelap di Atas Background Putih -->
-    <div class="w-full max-w-[420px] bg-card border border-secondary/20 rounded-2xl p-8 sm:p-9 shadow-[0_20px_50px_rgba(17,30,23,0.18)]">
-        <!-- Header (Rata Kiri & Bold) -->
-        <div class="text-left space-y-1.5 mb-7">
-            <h1 class="text-2xl sm:text-[26px] font-bold tracking-tight text-white">
+    <!-- Kartu Putih di Atas Background Sand Hangat -->
+    <div class="w-full max-w-[420px] bg-white border border-forest/10 rounded-3xl p-8 sm:p-9 shadow-[0_24px_60px_rgba(19,34,25,0.10)]">
+        <!-- Header -->
+        <div class="mb-7">
+            <h1 class="font-sans text-[28px] leading-tight font-bold tracking-tight text-forest">
                 Masuk ke Akun
             </h1>
-            <p class="text-xs sm:text-[13px] text-on-surface-variant">
-                Silakan masukkan email dan password untuk melanjutkan.
+            <p class="text-[13px] text-forest-soft/65 mt-1.5">
+                Silakan masuk untuk memberi rating, ulasan, dan mengelola pengalaman wisata Anda.
             </p>
         </div>
 
         @if ($errors->any())
-            <div class="mb-4 p-3 rounded-xl bg-red-950/60 border border-red-400/30 text-xs text-red-200">
+            <div class="mb-5 p-3 rounded-xl bg-red-50 border border-red-200 text-xs font-medium text-red-700">
                 {{ $errors->first() }}
             </div>
         @endif
@@ -58,48 +56,48 @@
 
             <!-- Alamat Email -->
             <div class="space-y-1.5">
-                <label for="email" class="block text-xs font-semibold text-on-surface-variant">Alamat Email</label>
+                <label for="email" class="block text-xs font-semibold text-forest">Alamat Email</label>
                 <input id="email" name="email" type="email" value="{{ old('email') }}" autocomplete="email" required
                        placeholder="nama@email.com"
-                       class="w-full px-4 py-3 rounded-xl bg-input-bg border border-outline-variant/70 text-on-surface placeholder-outline text-sm focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary/40 transition-colors">
+                       class="w-full px-4 py-3 rounded-xl bg-cream border border-forest/15 text-forest placeholder-forest-soft/40 text-sm focus:bg-white focus:outline-none focus:border-gold focus:ring-2 focus:ring-gold/20 transition-all">
             </div>
 
             <!-- Password -->
             <div class="space-y-1.5">
-                <label for="password" class="block text-xs font-semibold text-on-surface-variant">Password</label>
+                <label for="password" class="block text-xs font-semibold text-forest">Password</label>
                 <div class="relative">
                     <input id="password" name="password" type="password" autocomplete="current-password" required
                            placeholder="Masukkan password"
-                           class="w-full pl-4 pr-12 py-3 rounded-xl bg-input-bg border border-outline-variant/70 text-on-surface placeholder-outline text-sm focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary/40 transition-colors">
+                           class="w-full pl-4 pr-12 py-3 rounded-xl bg-cream border border-forest/15 text-forest placeholder-forest-soft/40 text-sm focus:bg-white focus:outline-none focus:border-gold focus:ring-2 focus:ring-gold/20 transition-all">
                     <button type="button" id="togglePassword" aria-label="Lihat atau sembunyikan password"
-                            class="absolute inset-y-0 right-0 flex items-center pr-3.5 text-on-surface-variant hover:text-secondary transition-colors">
+                            class="absolute inset-y-0 right-0 flex items-center pr-3.5 text-olive hover:text-forest transition-colors">
                         <span class="material-symbols-outlined text-[20px]" id="eyeIcon">visibility</span>
                     </button>
                 </div>
             </div>
 
             <!-- Ingat saya & Lupa password? -->
-            <div class="flex items-center justify-between pt-1">
+            <div class="flex items-center justify-between pt-0.5">
                 <label class="inline-flex items-center gap-2 cursor-pointer select-none">
-                    <input type="checkbox" name="remember" class="w-4 h-4 rounded bg-input-bg border-outline-variant/80 text-secondary focus:ring-secondary/40 focus:ring-offset-0">
-                    <span class="text-xs text-on-surface-variant">Ingat saya</span>
+                    <input type="checkbox" name="remember" class="w-4 h-4 rounded bg-cream border-forest/25 text-forest focus:ring-gold/30 focus:ring-offset-0">
+                    <span class="text-xs text-forest-soft/75">Ingat saya</span>
                 </label>
-                <a href="#" class="text-xs font-semibold text-secondary hover:text-secondary-fixed transition-colors">
+                <a href="#" class="text-xs font-semibold text-gold-dark hover:text-forest transition-colors">
                     Lupa password?
                 </a>
             </div>
 
             <!-- Tombol Masuk Full Width -->
             <button type="submit"
-                    class="w-full py-3 rounded-xl bg-secondary text-on-secondary text-sm font-semibold hover:bg-secondary-fixed active:scale-[0.99] transition-all mt-2">
+                    class="w-full py-3 rounded-full bg-forest text-cream text-sm font-semibold shadow-[0_6px_18px_rgba(19,34,25,0.16)] hover:bg-gold hover:text-forest active:scale-[0.99] transition-all mt-2">
                 Masuk
             </button>
         </form>
 
         <!-- Tautan Daftar -->
-        <p class="text-center text-xs text-on-surface-variant mt-6">
+        <p class="text-center text-xs text-forest-soft/65 mt-6">
             Belum memiliki akun?
-            <a href="{{ url('/register') }}" class="text-secondary hover:text-secondary-fixed font-bold ml-1 transition-colors">
+            <a href="{{ route('register') }}" class="text-forest hover:text-gold-dark font-bold ml-1 underline decoration-gold/60 underline-offset-4 transition-colors">
                 Daftar sekarang
             </a>
         </p>

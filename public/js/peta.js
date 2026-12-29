@@ -21,7 +21,25 @@ document.addEventListener('DOMContentLoaded', () => {
         shadowSize: [41, 41]
     });
 
-    // 3. Data Destinasi Dinamis dari Database MySQL (via MapController -> peta.blade.php)
+    // Helper Format Jam Operasional (Buka 24 Jam & Tidak Diketahui)
+    function formatJamOperasional(dest) {
+        const rawJam = (dest.jam || '').trim();
+        const buka = (dest.jam_buka || '').slice(0, 5);
+        const tutup = (dest.jam_tutup || '').slice(0, 5);
+
+        if ((buka === '00:00' && tutup === '23:59') || rawJam.includes('00.00 - 23.59') || rawJam.includes('00:00 - 23:59')) {
+            return 'Buka 24 Jam';
+        }
+        if ((buka === '00:00' && tutup === '00:00') || rawJam.includes('00.00 - 00.00') || rawJam.includes('00:00 - 00:00')) {
+            return 'Tidak Diketahui';
+        }
+        if (buka && tutup) {
+            return `${buka.replace(':', '.')} - ${tutup.replace(':', '.')} WIB`;
+        }
+        return rawJam || 'Tidak Diketahui';
+    }
+
+    // 3. Data Destinasi Dinamis dari Database MySQL
     const destinasiList = window.initialDestinations || [];
 
     // Elemen Search Bar, Dropdown & Detail Pop-up
@@ -81,7 +99,6 @@ document.addEventListener('DOMContentLoaded', () => {
         renderHistory();
     }
 
-    // Tampilkan riwayat pencarian (saat input kosong)
     function renderHistory() {
         const history = getHistory();
         historyDropdown.innerHTML = '';
@@ -118,7 +135,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     searchInput.value = found.nama;
                     updateClearBtn();
                     historyDropdown.classList.add('panel-hidden');
-                    openDestinationDetail(found);
+                    openDestinationDetail(found, true);
                     applyFilters();
                 }
             });
@@ -134,7 +151,6 @@ document.addEventListener('DOMContentLoaded', () => {
         historyDropdown.classList.remove('panel-hidden');
     }
 
-    // Tampilkan saran destinasi saat mengetik
     function renderSuggestions(query) {
         const q = query.toLowerCase().trim();
         const matches = destinasiList.filter((d) =>
@@ -175,7 +191,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 searchInput.value = dest.nama;
                 updateClearBtn();
                 historyDropdown.classList.add('panel-hidden');
-                openDestinationDetail(dest);
+                openDestinationDetail(dest, true);
                 applyFilters();
             });
 
@@ -206,21 +222,30 @@ document.addEventListener('DOMContentLoaded', () => {
     function renderReviews(dest) {
         reviewsList.innerHTML = '';
         let sum = 0;
-        dest.ulasan.forEach((u) => {
+        const ulasan = Array.isArray(dest.ulasan) ? dest.ulasan : [];
+        ulasan.forEach((u) => {
             sum += u.rating;
+            const inisial = (u.nama || 'U').charAt(0).toUpperCase();
+            const avatarHtml = u.avatar
+                ? `<img src="${u.avatar}" alt="${u.nama}" class="review-avatar-img">`
+                : `<span class="review-avatar-initial">${inisial}</span>`;
+
             const card = document.createElement('div');
             card.className = 'review-card';
             card.innerHTML = `
-                <div class="d-flex align-items-center justify-content-between mb-1">
-                    <span class="fw-semibold" style="font-size: 0.75rem;">${u.nama}</span>
-                    <span style="font-size: 0.7rem; color: var(--gold);">${'★'.repeat(u.rating)}${'☆'.repeat(5 - u.rating)}</span>
+                <div class="d-flex align-items-center gap-2 mb-2">
+                    <div class="review-avatar-wrap">${avatarHtml}</div>
+                    <div class="d-flex flex-column" style="min-width:0; flex:1;">
+                        <span class="fw-semibold text-truncate" style="font-size: 0.76rem;">${u.nama}</span>
+                        <span style="font-size: 0.68rem; color: var(--gold); line-height:1;">${'★'.repeat(u.rating)}${'☆'.repeat(5 - u.rating)}</span>
+                    </div>
                 </div>
-                <p class="mb-0" style="font-size: 0.7rem; color: rgba(245,242,235,0.8); line-height: 1.45;">${u.komentar}</p>
+                <p class="mb-0" style="font-size: 0.72rem; line-height: 1.45;">${u.komentar}</p>
             `;
             reviewsList.appendChild(card);
         });
 
-        const count = dest.ulasan.length;
+        const count = ulasan.length;
         const avg = count ? (sum / count).toFixed(1) : '0.0';
         const roundedStars = count ? Math.round(sum / count) : 0;
 
@@ -231,9 +256,12 @@ document.addEventListener('DOMContentLoaded', () => {
         detailHeaderCount.textContent = `(${count} ulasan)`;
     }
 
-    function openDestinationDetail(dest) {
+    // fromSearch = true hanya saat dipilih dari kolom pencarian / Enter
+    function openDestinationDetail(dest, fromSearch = false) {
         activeDestinasi = dest;
-        saveHistory(dest.nama);
+        if (fromSearch) {
+            saveHistory(dest.nama);
+        }
 
         detailImage.src = dest.gambar;
         detailImage.alt = dest.nama;
@@ -242,7 +270,7 @@ document.addEventListener('DOMContentLoaded', () => {
         detailRegion.textContent = dest.wilayah;
         detailDesc.textContent = dest.deskripsi;
         detailAddress.textContent = dest.alamat;
-        detailHours.textContent = dest.jam;
+        detailHours.textContent = formatJamOperasional(dest);
 
         renderReviews(dest);
 
@@ -261,7 +289,10 @@ document.addEventListener('DOMContentLoaded', () => {
             className: 'gmaps-tooltip'
         });
 
-        marker.on('click', () => openDestinationDetail(dest));
+        marker.on('click', () => {
+            historyDropdown.classList.add('panel-hidden');
+            openDestinationDetail(dest, false);
+        });
         markers.push({ dest, marker });
     });
 
@@ -271,12 +302,10 @@ document.addEventListener('DOMContentLoaded', () => {
         window.open(url, '_blank');
     });
 
-    // Tutup Pop-up Detail dari tombol lingkaran di samping
     closeDetailBtn.addEventListener('click', () => {
         detailPanel.classList.add('panel-hidden');
     });
 
-    // Tombol X di Search Bar untuk batal mencari / mengosongkan input
     clearSearchBtn.addEventListener('click', () => {
         searchInput.value = '';
         updateClearBtn();
@@ -328,7 +357,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    // Tekan Enter pada search bar
     searchInput.addEventListener('keydown', (e) => {
         if (e.key !== 'Enter') return;
         e.preventDefault();
@@ -345,10 +373,8 @@ document.addEventListener('DOMContentLoaded', () => {
         );
 
         if (matches.length === 1) {
-            // Jika hanya cocok 1 destinasi -> langsung buka pop-up detail
-            openDestinationDetail(matches[0]);
+            openDestinationDetail(matches[0], true);
         } else if (matches.length > 1) {
-            // Jika cocok lebih dari 1 (misal "pantai") -> tutup pop-up detail dan tampilkan semua pin yang cocok
             detailPanel.classList.add('panel-hidden');
             const group = L.featureGroup(
                 markers.filter(({ dest }) => matches.includes(dest)).map(({ marker }) => marker)
@@ -425,7 +451,7 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         });
 
-        reviewForm.addEventListener('submit', (e) => {
+        reviewForm.addEventListener('submit', async (e) => {
             e.preventDefault();
             if (!activeDestinasi) return;
             const komentar = reviewCommentInput.value.trim();
@@ -436,16 +462,43 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
 
-            activeDestinasi.ulasan.unshift({
-                nama: 'Pengunjung',
-                rating: selectedRating,
-                komentar
-            });
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
 
-            renderReviews(activeDestinasi);
-            reviewCommentInput.value = '';
-            selectedRating = 0;
-            updateStars(0);
+            try {
+                const res = await fetch(`/destinations/${activeDestinasi.id}/reviews`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken
+                    },
+                    body: JSON.stringify({
+                        rating: selectedRating,
+                        komentar
+                    })
+                });
+
+                if (!res.ok) {
+                    const err = await res.json().catch(() => ({}));
+                    alert(err.message || 'Gagal menyimpan ulasan. Pastikan Anda sudah login.');
+                    return;
+                }
+
+                const data = await res.json();
+
+                if (!Array.isArray(activeDestinasi.ulasan)) {
+                    activeDestinasi.ulasan = [];
+                }
+
+                activeDestinasi.ulasan.unshift(data.review);
+                renderReviews(activeDestinasi);
+
+                reviewCommentInput.value = '';
+                selectedRating = 0;
+                updateStars(0);
+            } catch (error) {
+                alert('Terjadi kesalahan jaringan saat mengirim ulasan.');
+            }
         });
     }
 
@@ -457,9 +510,20 @@ document.addEventListener('DOMContentLoaded', () => {
     const chatInput = document.getElementById('chat-input');
     const chatMessages = document.getElementById('chat-messages');
 
+    // 7. Toggle Pop-up Profil Kanan Atas
+    const profileMenuWrap = document.getElementById('profile-menu-wrap');
+    const profileMenuBtn = document.getElementById('profile-menu-btn');
+    const profileDropdown = document.getElementById('profile-dropdown');
+
     tanyaBtn.addEventListener('click', () => {
         chatPopup.classList.toggle('panel-hidden');
-        if (!chatPopup.classList.contains('panel-hidden')) chatInput.focus();
+        if (!chatPopup.classList.contains('panel-hidden')) {
+            chatInput.focus();
+            if (profileDropdown) {
+                profileDropdown.classList.add('panel-hidden');
+                profileMenuBtn.setAttribute('aria-expanded', 'false');
+            }
+        }
     });
 
     closeAssistantBtn.addEventListener('click', () => {
@@ -479,4 +543,23 @@ document.addEventListener('DOMContentLoaded', () => {
         chatInput.value = '';
         chatMessages.scrollTop = chatMessages.scrollHeight;
     });
+
+    if (profileMenuBtn && profileDropdown) {
+        profileMenuBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const isHidden = profileDropdown.classList.contains('panel-hidden');
+            profileDropdown.classList.toggle('panel-hidden', !isHidden);
+            profileMenuBtn.setAttribute('aria-expanded', String(isHidden));
+            if (isHidden && chatPopup) {
+                chatPopup.classList.add('panel-hidden');
+            }
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!profileMenuWrap.contains(e.target)) {
+                profileDropdown.classList.add('panel-hidden');
+                profileMenuBtn.setAttribute('aria-expanded', 'false');
+            }
+        });
+    }
 });

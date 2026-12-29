@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\MapController;
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\AuthController;
 
 Route::get('/', function () {
     return view('home');
@@ -10,22 +11,27 @@ Route::get('/', function () {
 
 Route::get('/peta', [MapController::class, 'index'])->name('peta');
 
-Route::view('/login', 'auth.login')->name('login');
-Route::view('/register', 'auth.register')->name('register');
+// Route Autentikasi (Login, Register, Logout)
+Route::get('/login', [AuthController::class, 'showLogin'])->name('login')->middleware('guest');
+Route::post('/login', [AuthController::class, 'login'])->name('login.post')->middleware('guest');
+Route::get('/register', [AuthController::class, 'showRegister'])->name('register')->middleware('guest');
+Route::post('/register', [AuthController::class, 'register'])->name('register.post')->middleware('guest');
+Route::post('/logout', [AuthController::class, 'logout'])->name('logout')->middleware('auth');
 
-// Placeholder sementara agar blade route('login.post') & route('register.post') tidak error
-Route::post('/login', function () {
-    return redirect('/peta');
-})->name('login.post');
-
-Route::post('/register', function () {
-    return redirect('/peta');
-})->name('register.post');
-
-// Route CRUD Admin Dashboard
-Route::prefix('admin')->name('admin.')->group(function () {
+// Route CRUD Admin Dashboard (hanya untuk yang sudah login)
+Route::prefix('admin')->name('admin.')->middleware('auth')->group(function () {
     Route::get('/', [AdminController::class, 'index'])->name('dashboard');
     Route::post('/destinations', [AdminController::class, 'store'])->name('destinations.store');
     Route::put('/destinations/{destination}', [AdminController::class, 'update'])->name('destinations.update');
     Route::delete('/destinations/{destination}', [AdminController::class, 'destroy'])->name('destinations.destroy');
 });
+
+// Route Simpan Rating & Ulasan (hanya untuk yang sudah login)
+Route::post('/destinations/{destination}/reviews', [MapController::class, 'storeReview'])
+    ->name('reviews.store')
+    ->middleware('auth');
+
+// Route Upload / Ganti Foto Profil (hanya untuk yang sudah login)
+Route::post('/profile/avatar', [AuthController::class, 'updateAvatar'])
+    ->name('profile.avatar')
+    ->middleware('auth');

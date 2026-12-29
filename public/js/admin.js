@@ -1,10 +1,28 @@
 document.addEventListener('DOMContentLoaded', () => {
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 
+    // Helper cek status jam khusus
+    function is24Hours(buka, tutup) {
+        return (buka === '00:00' && tutup === '23:59');
+    }
+
+    function isUnknownHours(buka, tutup) {
+        return (buka === '00:00' && tutup === '00:00');
+    }
+
     // Helper normalisasi data dari MySQL (AdminController) agar cocok dengan format UI
     function normalizeDestination(d) {
         const buka = (d.jam_buka || '08:00').slice(0, 5);
         const tutup = (d.jam_tutup || '17:00').slice(0, 5);
+        let jamLabel;
+        if (is24Hours(buka, tutup)) {
+            jamLabel = 'Buka 24 Jam';
+        } else if (isUnknownHours(buka, tutup)) {
+            jamLabel = 'Tidak Diketahui';
+        } else {
+            jamLabel = d.jam || `${buka.replace(':', '.')} - ${tutup.replace(':', '.')} WIB`;
+        }
+
         return {
             id: d.id,
             nama: d.nama,
@@ -15,7 +33,7 @@ document.addEventListener('DOMContentLoaded', () => {
             alamat: d.alamat,
             jam_buka: buka,
             jam_tutup: tutup,
-            jam: d.jam || `${buka.replace(':', '.')} - ${tutup.replace(':', '.')} WIB`,
+            jam: jamLabel,
             deskripsi: d.deskripsi,
             gambar: d.gambar || 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=600&q=80',
             reviews_count: d.reviews_count ?? (Array.isArray(d.reviews) ? d.reviews.length : 0),
@@ -159,6 +177,29 @@ document.addEventListener('DOMContentLoaded', () => {
     const setJamBuka = initCustomTimePicker('time-picker-buka', 'dest-jam-buka');
     const setJamTutup = initCustomTimePicker('time-picker-tutup', 'dest-jam-tutup');
 
+    // Toggle Checkbox Buka 24 Jam & Tidak Diketahui (saling eksklusif)
+    const checkbox24Jam = document.getElementById('dest-buka-24jam');
+    const checkboxUnknown = document.getElementById('dest-jam-unknown');
+    const timeRangeWrap = document.getElementById('time-range-wrap');
+
+    function syncTimeModeState() {
+        const disabled = checkbox24Jam.checked || checkboxUnknown.checked;
+        timeRangeWrap.classList.toggle('disabled', disabled);
+        if (disabled) {
+            document.querySelectorAll('.custom-time-wrap.open').forEach((w) => w.classList.remove('open'));
+        }
+    }
+
+    checkbox24Jam.addEventListener('change', () => {
+        if (checkbox24Jam.checked) checkboxUnknown.checked = false;
+        syncTimeModeState();
+    });
+
+    checkboxUnknown.addEventListener('change', () => {
+        if (checkboxUnknown.checked) checkbox24Jam.checked = false;
+        syncTimeModeState();
+    });
+
     document.addEventListener('click', () => {
         document.querySelectorAll('.custom-select-wrap.open, .custom-time-wrap.open').forEach((w) => w.classList.remove('open'));
     });
@@ -274,7 +315,26 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    // Render List Destinasi
+    // Helper membuat elemen item destinasi (dipakai di Dashboard & Kelola Destinasi)
+    function createDestinationListItem(d) {
+        const item = document.createElement('div');
+        item.className = 'dest-list-item';
+        item.innerHTML = `
+            <img src="${d.gambar}" alt="${d.nama}" class="dest-list-thumb">
+            <div class="dest-list-info">
+                <div class="dest-list-name mb-0">${d.nama}</div>
+            </div>
+            <button type="button" class="btn-view-reviews">Lihat Ulasan</button>
+        `;
+        item.addEventListener('click', () => openEditModal(d));
+        item.querySelector('.btn-view-reviews').addEventListener('click', (e) => {
+            e.stopPropagation();
+            openReviewsModal(d.id);
+        });
+        return item;
+    }
+
+    // Render List Destinasi di halaman Kelola Destinasi
     function renderDestinationList() {
         const container = document.getElementById('dest-list-container');
         container.innerHTML = '';
@@ -295,39 +355,24 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         filtered.forEach((d) => {
-            const item = document.createElement('div');
-            item.className = 'dest-list-item';
-            item.innerHTML = `
-                <img src="${d.gambar}" alt="${d.nama}" class="dest-list-thumb">
-                <div class="dest-list-info">
-                    <div class="dest-list-name mb-0">${d.nama}</div>
-                </div>
-                <button type="button" class="btn-view-reviews">Lihat Ulasan</button>
-            `;
-            item.addEventListener('click', () => openEditModal(d));
-            item.querySelector('.btn-view-reviews').addEventListener('click', (e) => {
-                e.stopPropagation();
-                openReviewsModal(d.id);
-            });
-            container.appendChild(item);
+            container.appendChild(createDestinationListItem(d));
         });
     }
 
     function renderAll() {
         updateStats();
-        const recentTbody = document.getElementById('recent-dest-tbody');
-        recentTbody.innerHTML = '';
 
-        destinasiList.slice(0, 5).forEach((d) => {
-            recentTbody.innerHTML += `
-                <tr>
-                    <td class="fw-semibold text-white">${d.nama}</td>
-                    <td><span class="badge-gold">${d.kategori}</span></td>
-                    <td><span class="badge-region">${d.wilayah}</span></td>
-                    <td>${d.jam}</td>
-                </tr>
-            `;
-        });
+        // Render 5 Destinasi Terbaru di Dashboard (format sama seperti Kelola Destinasi)
+        const recentContainer = document.getElementById('recent-dest-container');
+        recentContainer.innerHTML = '';
+
+        if (!destinasiList.length) {
+            recentContainer.innerHTML = `<div class="text-center py-4 small text-cream-muted">Belum ada destinasi.</div>`;
+        } else {
+            destinasiList.slice(0, 5).forEach((d) => {
+                recentContainer.appendChild(createDestinationListItem(d));
+            });
+        }
 
         renderDestinationList();
     }
@@ -396,10 +441,10 @@ document.addEventListener('DOMContentLoaded', () => {
         cropHint.classList.remove('d-none');
 
         cropper = new Cropper(imagePreview, {
-            viewMode: 3,            // Gambar selalu memenuhi penuh frame (tidak mengecil/ruang kosong abu-abu)
-            dragMode: 'move',       // Langsung geser gambar di dalam frame
-            autoCropArea: 1,        // Area crop memenuhi seluruh kotak
-            cropBoxMovable: false,  // Frame tetap di tempat, gambar yang digeser
+            viewMode: 3,
+            dragMode: 'move',
+            autoCropArea: 1,
+            cropBoxMovable: false,
             cropBoxResizable: false,
             guides: false,
             center: false,
@@ -441,7 +486,6 @@ document.addEventListener('DOMContentLoaded', () => {
         destLngInput.value = lng;
     }
 
-    // Saat modal sudah tampil penuh, baru jalankan peta & cropper agar ukurannya pas 100%
     modalEl.addEventListener('shown.bs.modal', () => {
         const lat = parseFloat(destLatInput.value) || 5.5535;
         const lng = parseFloat(destLngInput.value) || 95.3175;
@@ -458,12 +502,10 @@ document.addEventListener('DOMContentLoaded', () => {
         hasImageToCrop = false;
     });
 
-    // Klik kotak upload hanya membuka Explorer jika belum ada gambar / mode tambah kosong
     imageUploadBox.addEventListener('click', () => {
         if (!hasImageToCrop) imageInput.click();
     });
 
-    // Tombol "Ganti Foto Lain" khusus untuk memilih file baru dari komputer
     btnChangeImage.addEventListener('click', () => imageInput.click());
 
     imageInput.addEventListener('change', (e) => {
@@ -494,6 +536,9 @@ document.addEventListener('DOMContentLoaded', () => {
         destLngInput.value = '95.3175';
         setCustomSelectValue('select-kategori', 'dest-kategori', 'Pantai');
         setCustomSelectValue('select-wilayah', 'dest-wilayah', 'Banda Aceh');
+        checkbox24Jam.checked = false;
+        checkboxUnknown.checked = false;
+        syncTimeModeState();
         setJamBuka('08:00');
         setJamTutup('17:00');
         pinStatusText.textContent = 'Klik peta atau geser pin merah untuk mengisi alamat otomatis';
@@ -514,9 +559,17 @@ document.addEventListener('DOMContentLoaded', () => {
         setCustomSelectValue('select-kategori', 'dest-kategori', dest.kategori);
         setCustomSelectValue('select-wilayah', 'dest-wilayah', dest.wilayah);
         document.getElementById('dest-alamat').value = dest.alamat;
+
         const [buka, tutup] = parseJamRange(dest.jam);
-        setJamBuka(dest.jam_buka || buka);
-        setJamTutup(dest.jam_tutup || tutup);
+        const jamBukaVal = dest.jam_buka || buka;
+        const jamTutupVal = dest.jam_tutup || tutup;
+        checkbox24Jam.checked = is24Hours(jamBukaVal, jamTutupVal);
+        checkboxUnknown.checked = isUnknownHours(jamBukaVal, jamTutupVal);
+        syncTimeModeState();
+        const isSpecial = checkbox24Jam.checked || checkboxUnknown.checked;
+        setJamBuka(isSpecial ? '08:00' : jamBukaVal);
+        setJamTutup(isSpecial ? '17:00' : jamTutupVal);
+
         document.getElementById('dest-deskripsi').value = dest.deskripsi;
         destLatInput.value = dest.lat;
         destLngInput.value = dest.lng;
@@ -563,8 +616,16 @@ document.addEventListener('DOMContentLoaded', () => {
     destForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         const idVal = destIdInput.value;
-        const buka = document.getElementById('dest-jam-buka').value || '08:00';
-        const tutup = document.getElementById('dest-jam-tutup').value || '17:00';
+        let buka = document.getElementById('dest-jam-buka').value || '08:00';
+        let tutup = document.getElementById('dest-jam-tutup').value || '17:00';
+
+        if (checkbox24Jam.checked) {
+            buka = '00:00';
+            tutup = '23:59';
+        } else if (checkboxUnknown.checked) {
+            buka = '00:00';
+            tutup = '00:00';
+        }
 
         const formData = new FormData();
         formData.append('nama', document.getElementById('dest-nama').value.trim());
@@ -621,7 +682,6 @@ document.addEventListener('DOMContentLoaded', () => {
                     return;
                 }
             } catch (err) {
-                // Jika gambar eksternal memblokir CORS canvas, tetap simpan data teks tanpa error
                 console.warn('Tidak dapat mengekspor crop gambar eksternal:', err);
             }
         }
