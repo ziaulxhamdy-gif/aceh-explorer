@@ -725,6 +725,7 @@ html, body {
 .chat-messages {
     flex: 1;
     overflow-y: auto;
+    overflow-x: hidden;
     padding: 16px;
     display: flex;
     flex-direction: column;
@@ -741,6 +742,8 @@ html, body {
     font-size: 0.82rem;
     line-height: 1.5;
     max-width: 90%;
+    overflow-wrap: anywhere;
+    word-break: break-word;
     box-shadow: 0 2px 6px rgba(19, 34, 25, 0.04);
 }
 
@@ -752,6 +755,8 @@ html, body {
     font-size: 0.82rem;
     line-height: 1.5;
     max-width: 90%;
+    overflow-wrap: anywhere;
+    word-break: break-word;
     align-self: flex-end;
 }
 

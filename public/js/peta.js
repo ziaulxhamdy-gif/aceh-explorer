@@ -510,6 +510,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const chatInput = document.getElementById('chat-input');
     const chatMessages = document.getElementById('chat-messages');
 
+    // Simpan riwayat percakapan selama halaman dibuka agar AI ingat konteks
+    const chatHistory = [];
+
     // 7. Toggle Pop-up Profil Kanan Atas
     const profileMenuWrap = document.getElementById('profile-menu-wrap');
     const profileMenuBtn = document.getElementById('profile-menu-btn');
@@ -530,18 +533,70 @@ document.addEventListener('DOMContentLoaded', () => {
         chatPopup.classList.add('panel-hidden');
     });
 
-    chatForm.addEventListener('submit', (e) => {
+    chatForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         const text = chatInput.value.trim();
         if (!text) return;
 
+        // Tampilkan pesan user
         const userMsg = document.createElement('div');
         userMsg.className = 'chat-bubble-user';
         userMsg.textContent = text;
         chatMessages.appendChild(userMsg);
 
         chatInput.value = '';
+        chatInput.disabled = true;
+
+        // Wrapper + label "Assistant" + bubble AI (sama persis seperti pesan pertama)
+        const botWrap = document.createElement('div');
+        botWrap.className = 'd-flex flex-column align-items-start';
+
+        const botLabel = document.createElement('span');
+        botLabel.className = 'meta-label mb-1';
+        botLabel.textContent = 'Assistant';
+
+        const botBubble = document.createElement('div');
+        botBubble.className = 'chat-bubble-ai';
+        botBubble.textContent = 'Sedang mengetik...';
+
+        botWrap.appendChild(botLabel);
+        botWrap.appendChild(botBubble);
+        chatMessages.appendChild(botWrap);
         chatMessages.scrollTop = chatMessages.scrollHeight;
+
+        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+
+        try {
+            const res = await fetch('/assistant/chat', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken
+                },
+                body: JSON.stringify({
+                    message: text,
+                    history: chatHistory
+                })
+            });
+
+            const data = await res.json().catch(() => ({}));
+            const replyText = data.reply || 'Maaf, terjadi kendala saat memproses jawaban.';
+            botBubble.style.whiteSpace = 'pre-line';
+            botBubble.textContent = replyText;
+
+            // Simpan ke riwayat percakapan jika request berhasil
+            if (res.ok) {
+                chatHistory.push({ role: 'user', text: text });
+                chatHistory.push({ role: 'model', text: replyText });
+            }
+        } catch (error) {
+            botBubble.textContent = 'Maaf, gagal terhubung ke server. Silakan coba lagi.';
+        } finally {
+            chatInput.disabled = false;
+            chatInput.focus();
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
     });
 
     if (profileMenuBtn && profileDropdown) {

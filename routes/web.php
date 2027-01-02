@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\MapController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\AssistantController;
 
 Route::get('/', function () {
     return view('home');
@@ -35,3 +36,7 @@ Route::post('/destinations/{destination}/reviews', [MapController::class, 'store
 Route::post('/profile/avatar', [AuthController::class, 'updateAvatar'])
     ->name('profile.avatar')
     ->middleware('auth');
+
+// Route AI Assistant (Gemini API)
+Route::post('/assistant/chat', [AssistantController::class, 'chat'])
+    ->name('assistant.chat');
