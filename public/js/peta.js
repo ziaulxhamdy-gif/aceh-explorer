@@ -73,10 +73,215 @@ document.addEventListener('DOMContentLoaded', () => {
     const tabPanelReviews = document.getElementById('tab-panel-reviews');
 
     const HISTORY_KEY = 'aceh_explorer_search_history';
+    const DEFAULT_CENTER = [5.5535, 95.3175]; // Fallback Pusat Kota Banda Aceh
     let activeDestinasi = null;
     let activeCategory = null;
     let activeRegion = null;
     const markers = [];
+
+    // ================= DETEKSI LOKASI USER OTOMATIS =================
+    let userCoords = DEFAULT_CENTER;
+    let hasUserGps = false;
+    let userMarker = null;
+
+    function updateUserMarker(coords, label = 'Lokasi Anda') {
+        if (userMarker) {
+            map.removeLayer(userMarker);
+        }
+        const userIcon = L.divIcon({
+            className: 'ai-user-location-icon',
+            html: '<div></div>',
+            iconSize: [16, 16],
+            iconAnchor: [8, 8]
+        });
+        userMarker = L.marker(coords, { icon: userIcon })
+            .bindTooltip(label, { direction: 'top', offset: [0, -10] })
+            .addTo(map);
+    }
+
+    function showLocationBanner(message) {
+        let banner = document.getElementById('location-permission-banner');
+        if (!banner) {
+            banner = document.createElement('div');
+            banner.id = 'location-permission-banner';
+            banner.className = 'location-banner';
+            document.body.appendChild(banner);
+        }
+        banner.innerHTML = `
+            <span>${message}</span>
+            <button type="button" id="retry-location-btn">Coba Lagi</button>
+            <button type="button" id="close-location-banner" aria-label="Tutup">&times;</button>
+        `;
+        banner.classList.remove('panel-hidden');
+
+        banner.querySelector('#retry-location-btn').onclick = () => requestUserLocation(true);
+        banner.querySelector('#close-location-banner').onclick = () => banner.classList.add('panel-hidden');
+    }
+
+    function hideLocationBanner() {
+        const banner = document.getElementById('location-permission-banner');
+        if (banner) banner.classList.add('panel-hidden');
+    }
+
+    function requestUserLocation(isManualRetry = false) {
+        return new Promise((resolve) => {
+            if (!navigator.geolocation) {
+                resolve(DEFAULT_CENTER);
+                return;
+            }
+
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    userCoords = [pos.coords.latitude, pos.coords.longitude];
+                    hasUserGps = true;
+                    updateUserMarker(userCoords, 'Lokasi Anda');
+                    hideLocationBanner();
+                    if (isManualRetry) {
+                        map.panTo(userCoords);
+                    }
+                    resolve(userCoords);
+                },
+                (err) => {
+                    if (err.code === err.PERMISSION_DENIED) {
+                        showLocationBanner(
+                            'Akses lokasi ditolak. Jika salah pencet, klik ikon setelan di kiri URL browser → Izinkan Lokasi, lalu klik Coba Lagi.'
+                        );
+                    }
+                    resolve(DEFAULT_CENTER);
+                },
+                { enableHighAccuracy: true, timeout: 6000 }
+            );
+        });
+    }
+
+    // Minta akses lokasi langsung saat user masuk ke /peta
+    requestUserLocation(false);
+
+    // ================= LAYER RUTE (AI & TOMBOL LIHAT RUTE) =================
+    let aiRouteLayer = L.layerGroup().addTo(map);
+    let activeRouteBtn = null; // Melacak tombol "Lihat Rute" chat yang sedang aktif
+    let hiddenMarkersForRoute = []; // Menyimpan pin merah yang disembunyikan sementara saat tour AI
+
+    function resetActiveRouteBtn() {
+        if (activeRouteBtn) {
+            activeRouteBtn.textContent = 'Lihat Rute';
+            activeRouteBtn.classList.remove('active');
+            activeRouteBtn = null;
+        }
+    }
+
+    function restoreHiddenMarkers() {
+        hiddenMarkersForRoute.forEach((marker) => {
+            if (!map.hasLayer(marker)) {
+                marker.addTo(map);
+            }
+        });
+        hiddenMarkersForRoute = [];
+        applyFilters();
+    }
+
+    function clearAiRoute() {
+        aiRouteLayer.clearLayers();
+        restoreHiddenMarkers();
+        resetActiveRouteBtn();
+    }
+
+    // Helper menggambar 1 garis rute jalan raya (OSRM) dari startCoords ke targetDest
+    async function drawSingleSegment(startCoords, targetDest) {
+        const coordsParam = `${startCoords[1]},${startCoords[0]};${targetDest.lng},${targetDest.lat}`;
+        const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${coordsParam}?overview=full&geometries=geojson`;
+
+        try {
+            const res = await fetch(osrmUrl);
+            const data = await res.json();
+
+            if (data.code === 'Ok' && data.routes?.[0]?.geometry) {
+                const routeLine = L.geoJSON(data.routes[0].geometry, {
+                    style: {
+                        color: '#132219',
+                        weight: 5,
+                        opacity: 0.92
+                    }
+                }).addTo(aiRouteLayer);
+
+                map.fitBounds(routeLine.getBounds().pad(0.3));
+                return;
+            }
+        } catch (err) {
+            // Fallback garis putus-putus jika OSRM sedang lambat
+        }
+
+        const fallbackLine = L.polyline([startCoords, [targetDest.lat, targetDest.lng]], {
+            color: '#132219',
+            weight: 4,
+            dashArray: '8, 8'
+        }).addTo(aiRouteLayer);
+
+        map.fitBounds(fallbackLine.getBounds().pad(0.3));
+    }
+
+    async function drawAiRoute(routeIds, activeIndex = 0) {
+        aiRouteLayer.clearLayers();
+        restoreHiddenMarkers();
+
+        if (!Array.isArray(routeIds) || routeIds.length === 0) return;
+
+        // Urutkan destinasi sesuai routeIds dari AI
+        const orderedDests = routeIds
+            .map((id) => destinasiList.find((d) => Number(d.id) === Number(id)))
+            .filter(Boolean);
+
+        if (orderedDests.length === 0) return;
+
+        const targetIdx = Math.max(0, Math.min(activeIndex, orderedDests.length - 1));
+        const targetDest = orderedDests[targetIdx];
+        const isMultiTour = orderedDests.length >= 2;
+
+        // 1. Jika TOUR (>= 2 destinasi): sembunyikan pin merah & ganti dengan angka tepat di koordinatnya
+        //    Jika hanya 1 rekomendasi wisata: biarkan pin merah aslinya tetap tampil
+        if (isMultiTour) {
+            orderedDests.forEach((dest, idx) => {
+                const foundMarkerObj = markers.find((m) => Number(m.dest.id) === Number(dest.id));
+                if (foundMarkerObj && map.hasLayer(foundMarkerObj.marker)) {
+                    map.removeLayer(foundMarkerObj.marker);
+                    hiddenMarkersForRoute.push(foundMarkerObj.marker);
+                }
+
+                const isTarget = idx === targetIdx;
+                const numIcon = L.divIcon({
+                    className: isTarget ? 'ai-route-number-icon active' : 'ai-route-number-icon',
+                    html: `<div>${idx + 1}</div>`,
+                    iconSize: [28, 28],
+                    iconAnchor: [14, 14]
+                });
+
+                const numMarker = L.marker([dest.lat, dest.lng], { icon: numIcon })
+                    .bindTooltip(`${idx + 1}. ${dest.nama}${isTarget ? ' (Tujuan saat ini)' : ''}`, {
+                        direction: 'top',
+                        offset: [0, -14]
+                    })
+                    .addTo(aiRouteLayer);
+
+                numMarker.on('click', () => {
+                    historyDropdown.classList.add('panel-hidden');
+                    openDestinationDetail(dest, false);
+                });
+            });
+        }
+
+        // 2. Tentukan titik awal: lokasi user (jika tujuan #1) atau destinasi sebelumnya
+        let startCoords;
+        if (targetIdx === 0) {
+            startCoords = hasUserGps ? userCoords : await requestUserLocation(false);
+            updateUserMarker(startCoords, hasUserGps ? 'Lokasi Anda' : 'Pusat Kota Banda Aceh');
+        } else {
+            const prevDest = orderedDests[targetIdx - 1];
+            startCoords = [prevDest.lat, prevDest.lng];
+        }
+
+        // 3. Gambar HANYA 1 garis rute aktif menuju targetDest
+        await drawSingleSegment(startCoords, targetDest);
+    }
 
     function getHistory() {
         try {
@@ -296,14 +501,20 @@ document.addEventListener('DOMContentLoaded', () => {
         markers.push({ dest, marker });
     });
 
-    btnLihatRute.addEventListener('click', () => {
+    // Tombol "Lihat Rute" di panel detail (tanpa angka 1, tetap di web)
+    btnLihatRute.addEventListener('click', async () => {
         if (!activeDestinasi) return;
-        const url = `https://www.google.com/maps/dir/?api=1&destination=${activeDestinasi.lat},${activeDestinasi.lng}`;
-        window.open(url, '_blank');
+
+        clearAiRoute();
+        const startCoords = hasUserGps ? userCoords : await requestUserLocation(false);
+        updateUserMarker(startCoords, hasUserGps ? 'Lokasi Anda' : 'Pusat Kota Banda Aceh');
+
+        await drawSingleSegment(startCoords, activeDestinasi);
     });
 
     closeDetailBtn.addEventListener('click', () => {
         detailPanel.classList.add('panel-hidden');
+        clearAiRoute();
     });
 
     clearSearchBtn.addEventListener('click', () => {
@@ -318,6 +529,10 @@ document.addEventListener('DOMContentLoaded', () => {
     function applyFilters() {
         const q = searchInput.value.toLowerCase().trim();
         markers.forEach(({ dest, marker }) => {
+            if (hiddenMarkersForRoute.includes(marker)) {
+                return; // Tetap sembunyikan jika sedang diganti angka oleh tour AI
+            }
+
             const matchSearch = !q ||
                 dest.nama.toLowerCase().includes(q) ||
                 dest.kategori.toLowerCase().includes(q) ||
@@ -531,6 +746,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     closeAssistantBtn.addEventListener('click', () => {
         chatPopup.classList.add('panel-hidden');
+        clearAiRoute();
     });
 
     chatForm.addEventListener('submit', async (e) => {
@@ -547,7 +763,7 @@ document.addEventListener('DOMContentLoaded', () => {
         chatInput.value = '';
         chatInput.disabled = true;
 
-        // Wrapper + label "Assistant" + bubble AI (sama persis seperti pesan pertama)
+        // Wrapper + label "Assistant" + bubble AI
         const botWrap = document.createElement('div');
         botWrap.className = 'd-flex flex-column align-items-start';
 
@@ -589,6 +805,33 @@ document.addEventListener('DOMContentLoaded', () => {
             if (res.ok) {
                 chatHistory.push({ role: 'user', text: text });
                 chatHistory.push({ role: 'model', text: replyText });
+
+                // Tambahkan tombol "Lihat Rute" tepat di bawah teks bubble AI jika ada route_ids
+                if (Array.isArray(data.route_ids) && data.route_ids.length >= 1) {
+                    const routeIds = data.route_ids;
+                    const activeIdx = data.active_index ?? 0;
+
+                    const toggleRouteBtn = document.createElement('button');
+                    toggleRouteBtn.type = 'button';
+                    toggleRouteBtn.className = 'btn-chat-route-toggle';
+                    toggleRouteBtn.textContent = 'Lihat Rute';
+
+                    toggleRouteBtn.addEventListener('click', async () => {
+                        if (activeRouteBtn === toggleRouteBtn) {
+                            clearAiRoute();
+                            return;
+                        }
+
+                        clearAiRoute();
+                        activeRouteBtn = toggleRouteBtn;
+                        toggleRouteBtn.textContent = 'Tutup Rute';
+                        toggleRouteBtn.classList.add('active');
+
+                        await drawAiRoute(routeIds, activeIdx);
+                    });
+
+                    botBubble.appendChild(toggleRouteBtn);
+                }
             }
         } catch (error) {
             botBubble.textContent = 'Maaf, gagal terhubung ke server. Silakan coba lagi.';
